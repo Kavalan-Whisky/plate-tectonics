@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>板塊構造與大陸漂移｜Plate Tectonics</title>
+<meta name="description" content="盤古大陸到未來超級大陸的大陸漂移示意動畫、板塊邊界類型與台灣板塊碰撞專題。">
+<style>
+:root{--bg:#06121c;--panel:#0c1e2e;--panel2:#10283d;--text:#ecf6ff;--muted:#a7c2d8;--accent:#ffb347;--accent2:#5fd0a5;--border:#1f415e;--radius:16px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;background:radial-gradient(1100px 620px at 50% -10%,#123650 0,var(--bg) 58%);color:var(--text);line-height:1.55}
+button,input{font:inherit}.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header{padding:22px 0 8px}h1{font-size:clamp(1.7rem,5vw,2.7rem);margin:.1em 0}h2{font-size:1.25rem;margin:.2em 0 .6em}h3{margin:.3em 0}
+.sub{color:var(--muted);max-width:76ch}.badge{display:inline-block;border:1px solid var(--border);background:var(--panel);border-radius:999px;padding:2px 10px;font-size:.82rem;color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+@media(min-width:920px){.grid{grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr)}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+canvas.stage{width:100%;height:auto;display:block;background:#0a2e4a;border-radius:12px;border:1px solid #1c4a6e}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.btn{background:#16334d;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px}
+.btn:hover{border-color:var(--accent2)}.btn[aria-pressed="true"],.btn.active{background:var(--accent);color:#201200;border-color:var(--accent);font-weight:700}
+.btn.primary{background:var(--accent);color:#201200;font-weight:800;border-color:var(--accent)}
+label.ctl{display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--muted);flex:1 1 240px}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:36px;direction:rtl} /* right = past, left = future? overridden below */
+#timeSlider{direction:ltr}
+.bigtime{font-size:clamp(1.2rem,4vw,1.8rem);font-weight:850;color:var(--accent);font-variant-numeric:tabular-nums}
+.note{color:var(--muted);font-size:.92rem}.warn{border-left:4px solid var(--accent);padding:8px 12px;background:rgba(255,179,71,.09);border-radius:0 10px 10px 0}
+.legend{display:grid;gap:10px}.legend article{border:1px solid var(--border);border-radius:12px;padding:12px;background:rgba(255,255,255,.03)}
+.swatch{display:inline-block;width:26px;height:0;border-top:4px solid;vertical-align:middle;margin-right:8px;border-radius:2px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:10px 0}.kv dt{color:var(--muted)}.kv dd{margin:0;text-align:right;font-weight:650;font-variant-numeric:tabular-nums}
+footer{color:var(--muted);font-size:.86rem;padding:22px 0 34px;border-top:1px solid var(--border);margin-top:22px}
+:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="badge">示意圖 · 大陸形狀與位置皆為概略</span>
+  <h1>🌍 板塊構造與大陸漂移</h1>
+  <p class="sub">從約 2 億年前的<strong>盤古大陸（Pangaea）</strong>分裂、漂移到今天，再推估 5,000 萬年後可能的超級大陸。播放或拖動時間軸，並看台灣如何被兩塊板塊擠出中央山脈。</p>
+  <p class="warn"><strong>近似標示：</strong>大陸輪廓是手繪的<strong>風格化示意形狀</strong>，位置以關鍵影格線性內插，<strong>不是</strong>古地理重建模型（如 GPlates）的輸出；海平面、陸橋、微板塊、旋轉細節均省略。未來（0 到 −50 Ma）是多種情境之一的<strong>推測</strong>，不確定性極高。</p>
+</header>
+
+<main class="grid">
+<section class="card" aria-label="大陸漂移動畫">
+  <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+    <div><div class="note">地質時間（Ma = 百萬年前）</div><div class="bigtime" id="timeOut">200 Ma</div></div>
+    <div style="text-align:right"><div class="note">時期</div><div id="eraOut" style="font-weight:750">盤古大陸時期</div></div>
+  </div>
+  <canvas id="stage" class="stage" width="960" height="600" aria-label="大陸漂移示意地圖"></canvas>
+  <label class="ctl" style="margin-top:10px">時間軸：左＝2 億年前，右＝5,000 萬年後（推測）
+    <input type="range" id="timeSlider" min="-50" max="200" step="1" value="200" aria-label="地質時間，百萬年前，負值為未來">
+  </label>
+  <div class="controls">
+    <button class="btn primary" id="playBtn" aria-pressed="false">▶ 播放漂移</button>
+    <button class="btn preset" data-t="200">200 Ma 盤古大陸</button>
+    <button class="btn preset" data-t="100">100 Ma</button>
+    <button class="btn preset" data-t="50">50 Ma 印度撞亞洲</button>
+    <button class="btn preset" data-t="0">現今</button>
+    <button class="btn preset" data-t="-50">+50 Ma 未來推測</button>
+  </div>
+  <div class="controls" role="group" aria-label="顯示選項">
+    <button class="btn" id="labelsBtn" aria-pressed="true">大陸標籤</button>
+    <button class="btn" id="gridBtn" aria-pressed="true">經緯格線</button>
+    <label class="ctl" style="flex:1 1 160px">播放速度 <span id="speedVal">6 Ma／秒</span>
+      <input type="range" id="speed" min="1" max="30" step="1" value="6" aria-label="播放速度 Ma 每秒"></label>
+  </div>
+  <p class="note" id="eraDesc"></p>
+</section>
+
+<aside>
+  <section class="card">
+    <h2>三種板塊邊界</h2>
+    <div class="legend" id="boundaryLegend"></div>
+  </section>
+  <section class="card" style="margin-top:16px">
+    <h2>速度感</h2>
+    <p class="note">板塊移動約每年數公分——大約和指甲生長速度差不多。每年 5 cm × 1 億年 ＝ 5,000 km，足以讓大西洋從裂縫張開到今天的寬度。慢，但時間夠長。</p>
+    <dl class="kv">
+      <dt>大西洋張開速率（近似）</dt><dd>約 2.5 cm／年</dd>
+      <dt>印度北移（碰撞前，近似）</dt><dd>曾達約 15–20 cm／年</dd>
+      <dt>台灣附近相對運動（近似）</dt><dd>約 8 cm／年</dd>
+    </dl>
+  </section>
+</aside>
+</main>
+
+<section class="card" style="margin-top:16px" aria-label="台灣專題">
+  <h2>🇹🇼 台灣焦點：兩塊板塊擠出的島</h2>
+  <div class="grid" style="margin-top:6px">
+    <div>
+      <canvas id="twStage" class="stage" width="760" height="460" aria-label="台灣板塊碰撞剖面示意圖"></canvas>
+      <label class="ctl" style="margin-top:10px">擠壓時間（示意）<span id="twYearsVal"></span>
+        <input type="range" id="twYears" min="0" max="1000000" step="10000" value="300000" aria-label="擠壓時間年">
+      </label>
+      <div class="controls">
+        <button class="btn" id="twPlayBtn" aria-pressed="false">▶ 播放擠壓</button>
+        <span class="note">剖面方向：西（左）→ 東（右），垂直比例嚴重誇大。</span>
+      </div>
+    </div>
+    <div>
+      <p class="note"><strong>歐亞板塊</strong>（左）與<strong>菲律賓海板塊</strong>（右）在此碰撞：菲律賓海板塊以約 <strong>8 cm／年</strong>（近似值，依測站與模型而異）向西北擠壓。台灣北部外海，菲律賓海板塊向北隱沒到歐亞板塊之下（琉球海溝）；台灣南部則相反，歐亞板塊向東隱沒（馬尼拉海溝）；中段兩者正面碰撞，把海底沉積岩層擠壓、抬升成<strong>中央山脈</strong>——玉山主峰 3,952 m，且至今仍在隆起，同時也被侵蝕削低。</p>
+      <dl class="kv">
+        <dt>相對匯聚速率（採用近似）</dt><dd>8 cm／年</dd>
+        <dt>所選時間的匯聚量</dt><dd id="twDisp">—</dd>
+        <dt>示意隆起（未扣侵蝕，誇大）</dt><dd id="twUplift">—</dd>
+        <dt>碰撞開始（近似）</dt><dd>約 400–600 萬年前</dd>
+      </dl>
+      <p class="warn"><strong>示意警告：</strong>隆起數字是把匯聚量乘上任意示意比例的教學模型，<strong>不是</strong>地質預測；真實隆起同時受侵蝕、斷層、岩石強度與隱沒幾何控制。剖面圖為概念圖，非地質剖面。</p>
+      <p class="note">這場碰撞也帶來台灣頻繁的地震與溫泉：板塊邊界累積應力、斷層錯動釋放能量。理解板塊，就是理解台灣地景與災害的起點。</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p><strong>免責／近似聲明：</strong>本頁為教育示意：大陸形狀為風格化多邊形、位置為關鍵影格線性內插，未來大陸配置為推測情境；板塊速率、碰撞年代與隆起數字均為文獻常見的近似值且依模型而異。精確古地理重建請參考 GPlates 等專業工具；地震與地質災害資訊請以中央氣象署、地質調查及礦業管理中心公告為準。</p>
+  <p>純靜態頁面、純 Canvas，無外部資料與 CDN 依賴。</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+/* ---------- data: stylized continents, keyframes at TIMES (Ma ago; negative = future) ---------- */
+var TIMES=[200,150,100,50,0,-50];
+/* polygon: schematic outline around origin, units ~ degrees-ish */
+var CONTINENTS=[
+ {id:"north-america",name:"北美洲",color:"#7fb069",
+  poly:[[-13,-6],[-7,-10],[0,-11],[7,-9],[11,-5],[9,-1],[5,3],[1,6],[-3,8],[-8,5],[-12,1]],
+  frames:[{x:37,y:20,rot:-12,s:1},{x:31,y:19,rot:-8,s:1},{x:24,y:17,rot:-4,s:1},{x:20,y:16,rot:-2,s:1},{x:18,y:15,rot:0,s:1},{x:27,y:17,rot:4,s:1}]},
+ {id:"south-america",name:"南美洲",color:"#a7c957",
+  poly:[[-6,-8],[2,-9],[7,-5],[6,0],[3,6],[0,11],[-3,9],[-5,3],[-7,-3]],
+  frames:[{x:42,y:37,rot:-18,s:1},{x:37,y:39,rot:-12,s:1},{x:30,y:41,rot:-6,s:1},{x:27,y:42,rot:-3,s:1},{x:26,y:43,rot:0,s:1},{x:33,y:41,rot:6,s:1}]},
+ {id:"africa",name:"非洲",color:"#e9c46a",
+  poly:[[-8,-9],[0,-11],[8,-8],[9,-2],[6,5],[2,11],[-2,9],[-6,3],[-9,-3]],
+  frames:[{x:52,y:33,rot:8,s:1},{x:52,y:34,rot:5,s:1},{x:52,y:35,rot:3,s:1},{x:53,y:35,rot:1,s:1},{x:54,y:36,rot:0,s:1},{x:55,y:32,rot:-3,s:1}]},
+ {id:"eurasia",name:"歐亞大陸",color:"#f4a261",
+  poly:[[-16,-4],[-9,-8],[2,-10],[13,-8],[18,-3],[14,3],[7,6],[-2,7],[-10,5],[-16,1]],
+  frames:[{x:58,y:19,rot:6,s:1},{x:60,y:18,rot:4,s:1},{x:63,y:16,rot:2,s:1},{x:66,y:15,rot:1,s:1},{x:68,y:14,rot:0,s:1},{x:62,y:15,rot:-2,s:1}]},
+ {id:"india",name:"印度",color:"#e76f51",
+  poly:[[-5,-5],[4,-6],[6,-1],[2,6],[-1,8],[-5,2]],
+  frames:[{x:54,y:41,rot:25,s:0.95},{x:56,y:38,rot:18,s:0.95},{x:61,y:33,rot:10,s:0.95},{x:66,y:27,rot:4,s:0.95},{x:68,y:24,rot:0,s:0.95},{x:68,y:22,rot:0,s:0.95}]},
+ {id:"australia",name:"澳洲",color:"#bc6c25",
+  poly:[[-8,-4],[-2,-7],[6,-6],[9,-1],[5,4],[-3,5],[-8,1]],
+  frames:[{x:59,y:46,rot:-6,s:0.95},{x:63,y:46,rot:-4,s:0.95},{x:69,y:47,rot:-2,s:0.95},{x:75,y:48,rot:-1,s:0.95},{x:80,y:49,rot:0,s:0.95},{x:78,y:42,rot:3,s:0.95}]},
+ {id:"antarctica",name:"南極洲",color:"#e8f4f8",
+  poly:[[-16,-2],[-8,-5],[4,-5],[15,-3],[17,2],[8,4],[-8,4],[-16,2]],
+  frames:[{x:50,y:51,rot:0,s:0.9},{x:50,y:53,rot:0,s:0.95},{x:50,y:54,rot:0,s:1},{x:50,y:55,rot:0,s:1},{x:50,y:56,rot:0,s:1},{x:50,y:56,rot:0,s:1}]}
+];
+var BOUNDARIES=[
+ {id:"convergent",name:"聚合型（碰撞／隱沒）",color:"#ef476f",arrow:"→ ←",
+  desc:"兩板塊互相靠近：一塊隱沒入地函形成海溝與火山弧，或大陸相撞隆起山脈。",
+  examples:"喜馬拉雅山（印度×歐亞）、台灣（歐亞×菲律賓海）、安地斯山脈、海溝與島弧"},
+ {id:"divergent",name:"張裂型（分離）",color:"#06d6a0",arrow:"← →",
+  desc:"兩板塊互相遠離，地函物質上湧冷卻成新海洋地殼，形成中洋脊；陸地上則形成裂谷。",
+  examples:"大西洋中洋脊、東非大裂谷、冰島"},
+ {id:"transform",name:"錯動型（平移）",color:"#ffd166",arrow:"⇅",
+  desc:"兩板塊沿邊界水平錯動，不產生也不消滅地殼，但累積應力會以地震釋放。",
+  examples:"聖安德列斯斷層（加州）、北安那托利亞斷層（土耳其）"}
+];
+var TAIWAN={rateCmPerYear:8,collisionMaApprox:5,peakM:3952};
+
+/* ---------- core math (exposed for tests) ---------- */
+function lerp(a,b,t){return a+(b-a)*t;}
+function clampTime(tMa){return Math.max(-50,Math.min(200,tMa));}
+function continentTransform(continent,tMa){
+  var t=clampTime(tMa);
+  if(t>=TIMES[0])return Object.assign({},continent.frames[0]);
+  if(t<=TIMES[TIMES.length-1])return Object.assign({},continent.frames[continent.frames.length-1]);
+  for(var i=0;i<TIMES.length-1;i++){
+    if(t<=TIMES[i]&&t>=TIMES[i+1]){
+      var f=(TIMES[i]-t)/(TIMES[i]-TIMES[i+1]); /* 0 at older keyframe, 1 at younger */
+      var A=continent.frames[i],B=continent.frames[i+1];
+      return{x:lerp(A.x,B.x,f),y:lerp(A.y,B.y,f),rot:lerp(A.rot,B.rot,f),s:lerp(A.s,B.s,f)};
+    }
+  }
+  return Object.assign({},continent.frames[0]);
+}
+function transformPolygon(continent,tMa){
+  var tr=continentTransform(continent,tMa),rad=tr.rot*Math.PI/180;
+  return continent.poly.map(function(pt){
+    var x=pt[0]*tr.s,y=pt[1]*tr.s;
+    return[x*Math.cos(rad)-y*Math.sin(rad)+tr.x,x*Math.sin(rad)+y*Math.cos(rad)+tr.y];
+  });
+}
+function eraFor(tMa){
+  var t=clampTime(tMa);
+  if(t<0)return{name:"未來推測（超級大陸可能再形成）",desc:"推測情境：大西洋可能停止張開、美洲轉向與亞洲／非洲靠攏，澳洲北移貼上東南亞。不確定性極高，僅為多種模型之一的示意。"};
+  if(t===0)return{name:"現今",desc:"今天的大陸配置：大西洋仍在張開，印度持續推擠喜馬拉雅，台灣仍在碰撞隆起。地圖永遠只是暫時的。"};
+  if(t<23)return{name:"新近紀（中新世—上新世）",desc:"印度已與亞洲縫合、喜馬拉雅隆起；約 400–600 萬年前（近似）歐亞與菲律賓海板塊開始碰撞，台灣逐漸浮出海面。"};
+  if(t<66)return{name:"古近紀",desc:"恐龍滅絕之後：印度板塊快速北移並在約 5,000 萬年前開始撞上亞洲；澳洲與南極洲分離，北大西洋張開。"};
+  if(t<120)return{name:"白堊紀（大陸持續分裂）",desc:"南大西洋張開，南美洲與非洲分離；印度脫離岡瓦納、向北漂移；海平面偏高，淺海覆蓋許多大陸內部。"};
+  if(t<175)return{name:"盤古大陸分裂初期",desc:"盤古大陸開始裂解：北美與非洲／歐亞之間出現裂谷與新生海洋，大西洋的雛形誕生。"};
+  return{name:"盤古大陸時期",desc:"幾乎所有大陸連成一塊超級大陸，周圍是泛大洋（Panthalassa）。內陸極度乾旱——這是示意位置，非精確重建。"};
+}
+function fmtTime(tMa){
+  if(tMa>0)return Math.round(tMa)+" Ma（"+(tMa*100)+" 萬年前）";
+  if(tMa<0)return "+"+Math.round(-tMa)+" Ma（未來 "+(-tMa*100)+" 萬年，推測）";
+  return "現今（0 Ma）";
+}
+function taiwanDisplacementKm(years,rateCmPerYear){
+  var rate=(rateCmPerYear==null?TAIWAN.rateCmPerYear:rateCmPerYear);
+  return years*rate/100/1000; /* cm -> m -> km */
+}
+function schematicUpliftM(years){ /* teaching model only: 6% of convergence becomes uplift, capped */
+  return Math.min(6000,taiwanDisplacementKm(years)*1000*0.06);
+}
+
+var state={tMa:200,playing:false,speedMaPerSec:6,showLabels:true,showGrid:true,
+           twYears:300000,twPlaying:false};
+
+/* ---------- DOM / rendering ---------- */
+function $(id){return document.getElementById(id);}
+var canvas=$("stage"),ctx=null,twCanvas=$("twStage"),twCtx=null;
+try{ctx=canvas&&canvas.getContext?canvas.getContext("2d"):null;}catch(e){ctx=null;}
+try{twCtx=twCanvas&&twCanvas.getContext?twCanvas.getContext("2d"):null;}catch(e){twCtx=null;}
+
+function render(){
+  updateReadouts();
+  if(!ctx||!canvas)return false;
+  var W=canvas.width,H=canvas.height,sx=W/100,sy=H/64;
+  var ocean=ctx.createLinearGradient(0,0,0,H);
+  ocean.addColorStop(0,"#14507e");ocean.addColorStop(1,"#082c4c");
+  ctx.fillStyle=ocean;ctx.fillRect(0,0,W,H);
+  if(state.showGrid){
+    ctx.strokeStyle="rgba(190,225,255,.16)";ctx.lineWidth=1;
+    for(var gx=0;gx<=100;gx+=10){ctx.beginPath();ctx.moveTo(gx*sx,0);ctx.lineTo(gx*sx,H);ctx.stroke();}
+    for(var gy=0;gy<=60;gy+=10){ctx.beginPath();ctx.moveTo(0,gy*sy);ctx.lineTo(W,gy*sy);ctx.stroke();}
+  }
+  CONTINENTS.forEach(function(c){
+    var pts=transformPolygon(c,state.tMa);
+    ctx.beginPath();
+    pts.forEach(function(pt,i){if(i===0)ctx.moveTo(pt[0]*sx,pt[1]*sy);else ctx.lineTo(pt[0]*sx,pt[1]*sy);});
+    ctx.closePath();
+    ctx.fillStyle=c.color;ctx.globalAlpha=0.92;ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle="rgba(10,30,45,.65)";ctx.lineWidth=2;ctx.stroke();
+    if(state.showLabels){
+      var tr=continentTransform(c,state.tMa);
+      ctx.fillStyle="#10222f";ctx.font="700 17px system-ui,sans-serif";ctx.textAlign="center";
+      ctx.fillText(c.name,tr.x*sx,tr.y*sy+6);
+    }
+  });
+  /* Taiwan marker near Eurasia's SE edge at present-ish times */
+  if(state.tMa<=10){
+    var ex=continentTransform(CONTINENTS[3],state.tMa);
+    var tx=(ex.x+13)*sx,ty=(ex.y+9)*sy;
+    ctx.fillStyle="#ff5964";ctx.beginPath();ctx.arc(tx,ty,6,0,7);ctx.fill();
+    ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke();
+    if(state.showLabels){ctx.fillStyle="#fff";ctx.font="700 15px system-ui,sans-serif";ctx.textAlign="left";ctx.fillText("台灣",tx+10,ty+5);}
+  }
+  ctx.fillStyle="rgba(236,246,255,.85)";ctx.font="600 15px system-ui,sans-serif";ctx.textAlign="left";
+  ctx.fillText(fmtTime(state.tMa)+" · 示意圖",14,26);
+  return true;
+}
+function renderTaiwan(){
+  updateTaiwanReadouts();
+  if(!twCtx||!twCanvas)return false;
+  var W=twCanvas.width,H=twCanvas.height,c=twCtx;
+  c.clearRect(0,0,W,H);
+  var sky=c.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#bfe3ff");sky.addColorStop(0.55,"#e8f6ff");sky.addColorStop(1,"#f7e8c8");
+  c.fillStyle=sky;c.fillRect(0,0,W,H);
+  var seaY=H*0.52, squeeze=Math.min(1,state.twYears/1000000);
+  var mountainH=30+squeeze*150;
+  /* sea */
+  c.fillStyle="rgba(40,120,190,.75)";c.fillRect(0,seaY,W,H-seaY);
+  /* Eurasian plate (left, continental) */
+  c.fillStyle="#c98f4e";c.beginPath();
+  c.moveTo(0,H);c.lineTo(0,seaY-6);c.lineTo(W*0.34,seaY-6);
+  /* Central Range */
+  c.lineTo(W*0.44,seaY-mountainH);c.lineTo(W*0.52,seaY-mountainH*0.55);
+  c.lineTo(W*0.58,seaY-10);c.lineTo(W*0.66,H);c.closePath();c.fill();
+  c.strokeStyle="#7a4d1d";c.lineWidth=2;c.stroke();
+  /* snow cap */
+  c.fillStyle="#fff";c.beginPath();c.moveTo(W*0.425,seaY-mountainH*0.82);c.lineTo(W*0.44,seaY-mountainH);c.lineTo(W*0.458,seaY-mountainH*0.8);c.closePath();c.fill();
+  /* Philippine Sea plate (right, oceanic, subducting wedge) */
+  c.fillStyle="#4e7fa8";c.beginPath();
+  c.moveTo(W,H);c.lineTo(W,seaY+16);c.lineTo(W*0.66,seaY+16);c.lineTo(W*0.56,H*0.86);c.lineTo(W*0.62,H);c.closePath();c.fill();
+  c.strokeStyle="#24455f";c.stroke();
+  /* arrows */
+  function arrow(x,y,dx,color,label){
+    c.strokeStyle=color;c.fillStyle=color;c.lineWidth=5;c.beginPath();c.moveTo(x,y);c.lineTo(x+dx,y);c.stroke();
+    c.beginPath();c.moveTo(x+dx,y);c.lineTo(x+dx-(dx>0?14:-14),y-8);c.lineTo(x+dx-(dx>0?14:-14),y+8);c.closePath();c.fill();
+    c.font="700 16px system-ui,sans-serif";c.textAlign="center";c.fillText(label,x+dx/2,y-16);
+  }
+  arrow(W*0.08,seaY-52,74,"#8a5410","歐亞板塊 →");
+  arrow(W*0.92,seaY-52,-104,"#173f5f","← 菲律賓海板塊 約8cm/年");
+  c.fillStyle="#10222f";c.font="700 17px system-ui,sans-serif";c.textAlign="center";
+  c.fillText("中央山脈（隆起中）",W*0.44,Math.max(24,seaY-mountainH-16));
+  c.font="600 14px system-ui,sans-serif";
+  c.fillText("台灣海峽／西部平原",W*0.17,seaY+34);
+  c.fillText("太平洋",W*0.84,seaY+44);
+  c.fillText("隱沒／碰撞帶（示意）",W*0.60,H*0.80);
+  return true;
+}
+function updateReadouts(){
+  if(!$("timeOut"))return;
+  $("timeOut").textContent=fmtTime(state.tMa);
+  var era=eraFor(state.tMa);
+  $("eraOut").textContent=era.name;
+  $("eraDesc").textContent=era.desc;
+  /* slider is reversed visually: value stored as -tMa so left=past */
+  $("timeSlider").value=-state.tMa;
+  $("speedVal").textContent=state.speedMaPerSec+" Ma／秒";
+  document.querySelectorAll(".preset").forEach(function(b){
+    var on=+b.dataset.t===Math.round(state.tMa);b.classList.toggle("active",on);});
+}
+function updateTaiwanReadouts(){
+  if(!$("twDisp"))return;
+  $("twYearsVal").textContent=" "+Math.round(state.twYears).toLocaleString("zh-Hant")+" 年";
+  $("twYears").value=state.twYears;
+  $("twDisp").textContent=taiwanDisplacementKm(state.twYears).toFixed(2)+" km";
+  $("twUplift").textContent="約 "+Math.round(schematicUpliftM(state.twYears)).toLocaleString("zh-Hant")+" m（教學示意）";
+}
+function setTime(tMa){state.tMa=clampTime(tMa);render();return state.tMa;}
+function advance(dtSec){
+  if(state.playing&&dtSec>0){
+    state.tMa-=state.speedMaPerSec*dtSec;
+    if(state.tMa<=-50){state.tMa=-50;state.playing=false;syncControls();}
+  }
+  if(state.twPlaying&&dtSec>0){
+    state.twYears+=dtSec*120000;
+    if(state.twYears>=1000000){state.twYears=1000000;state.twPlaying=false;syncControls();}
+  }
+  return state.tMa;
+}
+function syncControls(){
+  $("playBtn").textContent=state.playing?"⏸ 暫停":"▶ 播放漂移";
+  $("playBtn").setAttribute("aria-pressed",state.playing?"true":"false");
+  $("twPlayBtn").textContent=state.twPlaying?"⏸ 暫停擠壓":"▶ 播放擠壓";
+  $("twPlayBtn").setAttribute("aria-pressed",state.twPlaying?"true":"false");
+  [["labelsBtn",state.showLabels],["gridBtn",state.showGrid]].forEach(function(pair){
+    var el=$(pair[0]);el.setAttribute("aria-pressed",pair[1]?"true":"false");el.classList.toggle("active",pair[1]);});
+}
+function buildUI(){
+  var legend=$("boundaryLegend");
+  BOUNDARIES.forEach(function(b){
+    var art=document.createElement("article");
+    art.innerHTML='<h3><span class="swatch" style="border-color:'+b.color+'"></span>'+b.name+' <span aria-hidden="true">'+b.arrow+'</span></h3>'+
+      '<p class="note" style="margin:.3em 0">'+b.desc+'</p><p class="note" style="margin:.3em 0"><strong>例子：</strong>'+b.examples+'</p>';
+    legend.appendChild(art);
+  });
+  /* slider min/max are -50..200 in markup; we invert so dragging right = forward in time */
+  var slider=$("timeSlider");slider.min=-200;slider.max=50;slider.value=-200;
+  slider.addEventListener("input",function(e){state.playing=false;syncControls();setTime(-(+e.target.value));});
+  $("playBtn").addEventListener("click",function(){
+    if(!state.playing&&state.tMa<=-50)state.tMa=200;
+    state.playing=!state.playing;syncControls();render();});
+  document.querySelectorAll(".preset").forEach(function(b){
+    b.addEventListener("click",function(){state.playing=false;syncControls();setTime(+b.dataset.t);});});
+  $("speed").addEventListener("input",function(e){state.speedMaPerSec=+e.target.value;updateReadouts();});
+  [["labelsBtn","showLabels"],["gridBtn","showGrid"]].forEach(function(pair){
+    $(pair[0]).addEventListener("click",function(){state[pair[1]]=!state[pair[1]];syncControls();render();});});
+  $("twYears").addEventListener("input",function(e){state.twYears=+e.target.value;state.twPlaying=false;syncControls();renderTaiwan();});
+  $("twPlayBtn").addEventListener("click",function(){
+    if(!state.twPlaying&&state.twYears>=1000000)state.twYears=0;
+    state.twPlaying=!state.twPlaying;syncControls();renderTaiwan();});
+}
+buildUI();syncControls();render();renderTaiwan();
+var lastTs=null;
+function loop(ts){
+  if(lastTs!==null&&(state.playing||state.twPlaying)){
+    advance(Math.min(0.1,(ts-lastTs)/1000));render();renderTaiwan();
+  }
+  lastTs=ts;
+  if(typeof requestAnimationFrame==="function")requestAnimationFrame(loop);
+}
+if((ctx||twCtx)&&typeof requestAnimationFrame==="function")requestAnimationFrame(loop);
+
+window.__app={CONTINENTS:CONTINENTS,TIMES:TIMES,BOUNDARIES:BOUNDARIES,TAIWAN:TAIWAN,state:state,
+  lerp:lerp,clampTime:clampTime,continentTransform:continentTransform,transformPolygon:transformPolygon,
+  eraFor:eraFor,fmtTime:fmtTime,taiwanDisplacementKm:taiwanDisplacementKm,schematicUpliftM:schematicUpliftM,
+  setTime:setTime,advance:advance,render:render,renderTaiwan:renderTaiwan};
+</script>
+</body>
+</html>
